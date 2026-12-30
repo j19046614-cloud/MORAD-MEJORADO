@@ -1,0 +1,44 @@
+# TRAP4-Morad Bot — configuración (copiar a .env y rellenar)
+# NUNCA subir .env a git. Este bot SOLO envía señales: no necesita claves
+# de exchange y no coloca órdenes (no hay código de trading a propósito).
+
+# Telegram (obligatorio)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+# Símbolos a vigilar (perpetuos USDT de BingX, formato ccxt)
+# ALL = todos los perpetuos USDT de BingX
+SYMBOLS=ALL
+# Volumen mínimo 24h en USDT (0 = sin filtro; p. ej. 5000000 quita pares ilíquidos)
+MIN_VOL_USDT=0
+SCAN_WORKERS=8
+REQUESTS_PER_SECOND=8
+# Confluencias Cartel Liquidity exigidas (0 = solo informar, máx. 5)
+CLM_MIN_SCORE=0
+MAX_SIGNALS_PER_SCAN=10
+TIMEFRAME=5m
+SCAN_INTERVAL_SECONDS=60
+CANDLES_LIMIT=1000
+
+# Parámetros TRAP4+Morad (defaults = Pine v2 corregido; descomentar para cambiar)
+#TRAP_EMA_LEN=55
+#TRAP_MULT=4.0
+#TRAP_DESV_MIN=4.0
+#TRAP_VENTANA=10
+#TRAP_SEPARA=10
+#TRAP_RSI_LEN=20
+#TRAP_RSI_LONG=30
+#TRAP_RSI_SHORT=70
+#TRAP_STOP_ATR=0.5
+#TRAP_MIN_RB=1.0
+#TRAP_PICO_VOL=1.5
+#TRAP_VELAS_PATRON=3
+#TRAP_MULT_SUPER=6.0
+#TRAP_SOLO_SUPER=false
+#TRAP_USAR_MORAD=true
+#TRAP_SOLO_MORAD=false
+#TRAP_IB_HORAS=1
+#TRAP_VOL_ABSORCION=2.0
+#TRAP_RANGO_ABS=0.4
+#TRAP_INTENTOS_DEBIL=2
+#TRAP_MAX_STOP_PCT=4.0
