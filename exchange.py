@@ -5,6 +5,7 @@ Sin claves de API: este bot de señales no necesita ni usa acceso a cuenta.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 
@@ -18,6 +19,14 @@ _TF_MS = {
     "30m": 1_800_000, "1h": 3_600_000, "4h": 14_400_000,
 }
 
+# Perpetuos que NO son cripto: acciones (NCSK), índices (NCSI), materias
+# primas (NCCO) y divisas (NCFX). Muchos cierran fuera de horario de bolsa.
+_TRADFI_PREFIXES = ("NCSK", "NCSI", "NCCO", "NCFX")
+
+
+class MarketPaused(Exception):
+    """El par está pausado en BingX (error 109415): no es un fallo del bot."""
+
 
 class Exchange:
     def __init__(self) -> None:
@@ -25,6 +34,10 @@ class Exchange:
         self._lock = threading.Lock()
         self._next = 0.0
         self.interval = 0.125  # segundos entre peticiones del escáner
+        self._paused_until: dict[str, int] = {}  # símbolo -> reapertura (ms)
+
+    def is_paused(self, symbol: str) -> bool:
+        return time.time() * 1000 < self._paused_until.get(symbol, 0)
 
     def _throttle(self) -> None:
         """Límite de ritmo compartido por todos los hilos."""
@@ -35,12 +48,16 @@ class Exchange:
         if wait:
             time.sleep(wait)
 
-    def all_swap_symbols(self, min_vol_usdt: float = 0.0) -> list[str]:
-        """Todos los perpetuos USDT activos, opcionalmente por volumen 24h."""
+    def all_swap_symbols(self, min_vol_usdt: float = 0.0,
+                         include_tradfi: bool = False) -> list[str]:
+        """Perpetuos USDT activos (solo cripto salvo include_tradfi),
+        opcionalmente filtrados por volumen 24h."""
         markets = self.ex.load_markets(True)
         syms = sorted(s for s, m in markets.items()
                       if m.get("swap") and m.get("linear") and m.get("quote") == "USDT"
                       and m.get("active") is not False)
+        if not include_tradfi:
+            syms = [s for s in syms if not s.startswith(_TRADFI_PREFIXES)]
         if min_vol_usdt > 0:
             tickers = self.ex.fetch_tickers(params={"type": "swap"})
             syms = [s for s in syms
@@ -57,7 +74,17 @@ class Exchange:
         # La vela cuyo cierre aún no ha ocurrido está en curso: la excluimos.
         last_closed_open = (now_ms // tf_ms) * tf_ms - tf_ms
         self._throttle()
-        raw = self.ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit + 2)
+        try:
+            raw = self.ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit + 2)
+        except ccxt.ExchangeError as exc:
+            msg = str(exc)
+            if '"code":109415' not in msg:
+                raise
+            # El mensaje trae la próxima sesión: "... UTC (1798704195000) to ..."
+            reopen = re.search(r"\((\d{13})\)", msg)
+            if reopen:
+                self._paused_until[symbol] = int(reopen.group(1))
+            raise MarketPaused(symbol) from exc
         rows = sorted(r for r in raw if r[0] <= last_closed_open)
         if not rows:
             return pd.DataFrame(columns=["ts", "open", "high", "low", "close", "volume"])

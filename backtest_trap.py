@@ -161,14 +161,15 @@ def main() -> int:
 
     # Parámetros desde entorno (mismos TRAP_* que el bot en vivo): así el
     # backtest y el escáner usan EXACTAMENTE la misma configuración.
-    from config import _trap_params_from_env
+    from config import _env_bool, _trap_params_from_env
     params = _trap_params_from_env()
     min_score = int(os.environ.get("CLM_MIN_SCORE") or 0)
 
     ex = Exchange()
     all_trades: list[dict] = []
     if args.symbols.strip().upper() == "ALL":
-        symbols = ex.all_swap_symbols(float(os.environ.get("MIN_VOL_USDT") or 0))
+        symbols = ex.all_swap_symbols(float(os.environ.get("MIN_VOL_USDT") or 0),
+                                      _env_bool("INCLUDE_TRADFI", False))
     else:
         symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
     for symbol in symbols:

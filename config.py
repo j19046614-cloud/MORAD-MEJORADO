@@ -54,6 +54,8 @@ class Config:
         self.all_symbols = syms.strip().upper() == "ALL"
         self.symbols = [s.strip() for s in syms.split(",") if s.strip()]
         self.min_vol_usdt = _env_float("MIN_VOL_USDT", 0.0)
+        # Acciones, índices, materias primas y divisas (solo afecta a SYMBOLS=ALL)
+        self.include_tradfi = _env_bool("INCLUDE_TRADFI", False)
         self.workers = max(1, _env_int("SCAN_WORKERS", 8))
         self.req_per_sec = max(1.0, _env_float("REQUESTS_PER_SECOND", 8.0))
         self.clm_min_score = _env_int("CLM_MIN_SCORE", 0)

@@ -22,7 +22,10 @@ python main.py         # bucle continuo
 ```
 
 ## Todas las monedas y confluencias CLM
-`SYMBOLS=ALL` escanea todos los perpetuos USDT una vez por vela cerrada.
+`SYMBOLS=ALL` escanea todos los perpetuos USDT de cripto una vez por vela cerrada.
+Los de TradFi (`NCSK` acciones, `NCSI` índices, `NCCO` materias primas, `NCFX`
+divisas) se excluyen salvo `INCLUDE_TRADFI=true`. Un par pausado por BingX se
+salta hasta su próxima sesión y se cuenta como "pausado", no como error.
 Cada señal TRAP4 lleva una puntuación 0-5 tomada del Cartel Liquidity Model
 (`clm.py`): sesgo 1H, sesgo 15m, barrido de liquidez, divergencia RSI y
 absorción. `CLM_MIN_SCORE` filtra por ella. No está demostrado que mejore

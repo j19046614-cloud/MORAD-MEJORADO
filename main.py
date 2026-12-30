@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from clm import confluence
 from config import Config, ConfigError, get_config
-from exchange import Exchange, _TF_MS
+from exchange import Exchange, MarketPaused, _TF_MS
 from notify import TelegramNotifier
 from trap_strategy import compute_signals
 
@@ -89,11 +89,16 @@ def scan_once(cfg: Config, ex: Exchange, tg: TelegramNotifier,
     start = time.time()
     found: list[dict] = []
     errors = 0
+    active = [s for s in symbols if not ex.is_paused(s)]
+    paused = len(symbols) - len(active)
     with ThreadPoolExecutor(max_workers=cfg.workers) as pool:
-        futures = {pool.submit(analyze, cfg, ex, s): s for s in symbols}
+        futures = {pool.submit(analyze, cfg, ex, s): s for s in active}
         for fut in as_completed(futures):
             try:
                 sig = fut.result()
+            except MarketPaused:
+                paused += 1
+                continue
             except Exception as exc:  # noqa: BLE001 — un símbolo no mata el escaneo
                 errors += 1
                 log.warning("%s falló: %s", futures[fut], exc)
@@ -112,8 +117,8 @@ def scan_once(cfg: Config, ex: Exchange, tg: TelegramNotifier,
             sent += 1
         else:
             log.error("No se pudo enviar la señal de %s", sig["symbol"])
-    log.info("Escaneo: %d pares en %.0fs, %d señales, %d enviadas, %d errores",
-             len(symbols), time.time() - start, len(found), sent, errors)
+    log.info("Escaneo: %d pares en %.0fs, %d señales, %d enviadas, %d pausados, %d errores",
+             len(symbols), time.time() - start, len(found), sent, paused, errors)
     return sent
 
 
@@ -146,9 +151,10 @@ def main() -> int:
     while not _shutdown:
         try:
             if cfg.all_symbols and time.time() - loaded_at > 3600:
-                symbols = ex.all_swap_symbols(cfg.min_vol_usdt)
+                symbols = ex.all_swap_symbols(cfg.min_vol_usdt, cfg.include_tradfi)
                 loaded_at = time.time()
-                log.info("Universo: %d perpetuos USDT", len(symbols))
+                log.info("Universo: %d perpetuos USDT (%s TradFi)", len(symbols),
+                         "con" if cfg.include_tradfi else "sin")
             else:
                 ex.ex.load_markets()
             # un escaneo por vela cerrada, con 5s de margen
